@@ -1,8 +1,10 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using PlantCare.DTOs;
 using PlantCare.Models;
 using PlantCare.Services;
+using System.Security.Claims;
 
 namespace PlantCare.Controllers
 {
@@ -20,18 +22,49 @@ namespace PlantCare.Controllers
         }
 
 
-        [HttpPost]
-        public async Task<IActionResult> PostUserPlant([FromBody] AddUserPlantDto userPlantDto)
+        [Authorize]
+        [HttpPost("add-to-garden")]
+        public async Task<IActionResult> AddToGarden([FromBody] AddUserPlantDto dto)
         {
-            // التحقق من صحة البيانات
-            if (!ModelState.IsValid)
+            try
             {
-                return BadRequest(ModelState);
-            }
+                // استخراج userId من التوكن
+                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (userIdClaim == null) return Unauthorized();
+                dto.UserId = int.Parse(userIdClaim);
 
-            var result = await _service.AddUserPlant(userPlantDto);
-            return Ok(result);
+                var result = await _service.AddUserPlant(dto);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception(ex.InnerException?.Message ?? ex.Message);
+            }
         }
 
+        [Authorize]
+        [HttpDelete("remove/{userPlantId}")]
+        public async Task<IActionResult> RemoveFromGarden(int userPlantId)
+        {
+            var result = await _service.RemoveFromGardenAsync(userPlantId);
+
+            if (!result)
+                return NotFound(new { message = "The plant is not found!" });
+
+            return Ok(new { message = "The plant has successfully removed " });
+        }
+
+
+        [Authorize]
+        [HttpGet("my-garden")]
+        public async Task<IActionResult> GetMyGarden()
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userIdClaim == null) return Unauthorized();
+            int userId = int.Parse(userIdClaim);
+
+            var garden = await _service.GetUserGarden(userId);
+            return Ok(garden);
+        }
     }
 }

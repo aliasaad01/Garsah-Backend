@@ -23,6 +23,10 @@ namespace PlantCare.Data
 
         public DbSet<CareTip> CareTips { get; set; }
 
+        public DbSet<Cart> Carts { get; set; }
+        public DbSet<CartItem> CartItems { get; set; }
+
+
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -58,6 +62,9 @@ namespace PlantCare.Data
                     .HasForeignKey(d => d.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
+
+
+        
 
         }
 

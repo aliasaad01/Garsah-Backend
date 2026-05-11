@@ -18,5 +18,8 @@ namespace PlantCare.Models
         public Plant Plant { get; set; }
 
         public ICollection<OrderItem> OrderItems { get; set; }
+
+
     }
+
 }

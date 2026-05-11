@@ -18,10 +18,5 @@ namespace PlantCare.Models
 
         public string? Notes { get; set; }
 
-
-
-       
-
-
     }
 }

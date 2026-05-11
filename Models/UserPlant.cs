@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PlantCare.Models
@@ -17,7 +18,7 @@ namespace PlantCare.Models
         public int PlantId { get; set; }
 
         public DateTime Planting_date { get; set; }
-        public int Current_pot_size { get; set; }
+        public string Current_pot_size { get; set; }
         public DateTime LastCare_date { get; set; }
 
         // Navigation

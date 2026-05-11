@@ -1,7 +1,9 @@
-
 using Microsoft.EntityFrameworkCore;
 using PlantCare.Data;
 using PlantCare.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 namespace PlantCare
 {
@@ -11,36 +13,112 @@ namespace PlantCare
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+            // 1. Database Connection
             builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("MyConnection")));
+                options.UseSqlServer(builder.Configuration.GetConnectionString("MyConnection")));
 
+            // 2. CORS Configuration (ØªØ¹Ø¯ÙŠÙ„ Ø¨ÙˆØ±Øª 5173 Ø£Ùˆ Ø§Ù„Ø³Ù…Ø§Ø­ Ù„Ù„Ø¬Ù…ÙŠØ¹)
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("AllowReactApp", policy =>
+                {
+                    policy.AllowAnyOrigin() // ÙŠØ³Ù…Ø­ Ù„Ø£ÙŠ Ø¨ÙˆØ±Øª Ø¨Ø§Ù„Ø§ØªØµØ§Ù„ (Ø­Ù„ Ø¬Ø°Ø±ÙŠ)
+                          .AllowAnyHeader()
+                          .AllowAnyMethod();
+                });
+            });
+
+            // 3. Controllers & JSON Options
             builder.Services.AddControllers().AddJsonOptions(options =>
             {
-                // åĞÇ ÇáÓØÑ íãäÚ ÙåæÑ ÔÌÑÉ ÇáÈíÇäÇÊ ÇááÇäåÇÆíÉ (Circular References) İí Swagger æ JSON
                 options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
-
-                // ÇÎÊíÇÑí: áÌÚá ÇáÃÓãÇÁ ÊÙåÑ ßãÇ åí İí ÇáÓí ÔÇÑÈ (PascalCase) ÈÏá (camelCase)
-                // options.JsonSerializerOptions.PropertyNamingPolicy = null; 
+                options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
             });
-            // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "PlantCare API", Version = "v1" });
+                options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+                    Scheme = "Bearer",
+                    BearerFormat = "JWT",
+                    In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+                    Description = "Enter token: Bearer <your-token>"
+                });
+                options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+                {
+                    {
+                        new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+                        {
+                            Reference = new Microsoft.OpenApi.Models.OpenApiReference { Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme, Id = "Bearer" }
+                        },
+                        new string[] {}
+                    }
+                });
+            });
+
+            // 4. Dependency Injection
             builder.Services.AddScoped<UserPlantService>();
+            builder.Services.AddScoped<IUserPlantService, UserPlantService>();
+            builder.Services.AddScoped<IPlantService, PlantService>();
+            builder.Services.AddScoped<ICareService, CareService>();
+            builder.Services.AddScoped<IStoreService, StoreService>();
+            builder.Services.AddScoped<ICartService, CartService>();
+            builder.Services.AddScoped<IOrderService, OrderService>();
+            builder.Services.AddScoped<IAuthService, AuthService>();
+
+            // 5. JWT Authentication
+            builder.Services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = builder.Configuration["Jwt:Issuer"],
+                    ValidAudience = builder.Configuration["Jwt:Audience"],
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+                };
+            });
+
+            builder.Services.AddAuthorization();
+
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("AllowVercel",
+                    builder => builder.WithOrigins("https://garsah-frontend.vercel.app") // Ø³Ù†ÙØªØ±Ø¶ Ù‡Ø°Ø§ Ø§Ù„Ø±Ø§Ø¨Ø· Ù…Ø¤Ù‚ØªØ§Ù‹
+                            .AllowAnyMethod()
+                            .AllowAnyHeader());
+            });
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
+            // --- Pipeline Configuration ---
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
                 app.UseSwaggerUI();
             }
 
+            // Ø§Ù„ØªØ±ØªÙŠØ¨ Ù‡Ù†Ø§ Ø¶Ø±ÙˆØ±ÙŠ Ø¬Ø¯Ø§Ù‹
             app.UseHttpsRedirection();
+            
+            app.UseRouting(); // ØªØ£ÙƒØ¯ Ù…Ù† ÙˆØ¬ÙˆØ¯ Ù‡Ø°Ø§ Ø§Ù„Ø³Ø·Ø± Ù‚Ø¨Ù„ Ø§Ù„Ù€ Cors
 
+            app.UseCors("AllowReactApp"); 
+            app.UseCors("AllowVercel");
+
+            app.UseAuthentication();
             app.UseAuthorization();
-
 
             app.MapControllers();
 

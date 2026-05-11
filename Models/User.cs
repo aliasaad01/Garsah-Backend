@@ -21,6 +21,7 @@ namespace PlantCare.Models
 
         public DateTime Created_at { get; set; } = DateTime.Now;
 
+        public string Role { get; set; } = "User";
         // Navigation Properties
         public ICollection<UserPlant> UserPlants { get; set; }
         public ICollection<Order> Orders { get; set; }

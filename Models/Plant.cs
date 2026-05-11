@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 
 
 namespace PlantCare.Models
@@ -12,6 +13,8 @@ namespace PlantCare.Models
 
         public string Description { get; set; }
 
+        public string? ImageUrl { get; set; }
+
         public int Watering_freq_days { get; set; }
         public int Fertilizing_freq_days { get; set; }
 
@@ -20,7 +23,7 @@ namespace PlantCare.Models
         public string Environment { get; set; }
 
         public int Soil_depth_cm { get; set; }
-        public int Pot_size_cm { get; set; }
+        public string Pot_size_cm { get; set; }
         public string Fertilizer_type { get; set; }
 
         // Relations
